@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scheme Recommender</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f4f7fa;
+      color: #333;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 2.5em;
+      color: #333;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 600px;
+      background-color: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    #language-selection,
+    #form-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    select,
+    input,
+    button {
+      padding: 10px;
+      font-size: 1em;
+      margin: 10px 0;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      width: 80%;
+    }
+
+    button {
+      background-color: #4CAF50;
+      color: white;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+
+    button:hover {
+      background-color: #45a049;
+    }
+
+    #result {
+      margin-top: 20px;
+    }
+
+    .scheme {
+      background-color: #f9f9f9;
+      padding: 15px;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+      margin-bottom: 10px;
+    }
+
+    .scheme h3 {
+      color: #333;
+      font-size: 1.4em;
+    }
+
+    .scheme p {
+      margin: 5px 0;
+    }
+
+    .scheme strong {
+      color: #333;
+    }
+
+    hr {
+      border: 1px solid #ddd;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h1>Scheme Recommender</h1>
+
+    <!-- Language Selection -->
+    <div id="language-selection">
+      <h2>Select Language</h2>
+      <select name="lang" id="lang" onchange="changeLanguage()">
+        <option value="en">English</option>
+        <option value="mr">मराठी</option>
+      </select>
+      <button onclick="selectLanguage(event)">Next</button>
+    </div>
+
+    <!-- Form Container (hidden initially) -->
+    <!-- Form Container (hidden initially) -->
+    <form id="form" style="display:none;">
+      <h2 id="form-title">Enter Details</h2>
+      <label id="category-label">Select Category:</label>
+      <select name="category" id="category" required></select><br /><br />
+
+      <label id="land-label">Land Owned (hectares):</label>
+      <input type="number" name="land" id="land" required />
+      <br /><br />
+
+      <button type="submit" id="submit-button">Get Schemes</button>
+    </form>
+
+    <hr />
+    <div id="result"></div>
+  </div>
+
+  <script>
+    let selectedLang = 'en';
+    let categories = [];
+
+    const translations = {
+      en: {
+        languageSelection: "Select Language",
+        formTitle: "Enter Details",
+        categoryLabel: "Select Category:",
+        landLabel: "Land Owned (hectares):",
+        submitButton: "Get Schemes",
+      },
+      mr: {
+        languageSelection: "भाषा निवडा",
+        formTitle: "तपशील भरा",
+        categoryLabel: "वर्ग निवडा:",
+        landLabel: "जमिन मालकी (हेक्टर):",
+        submitButton: "योजना मिळवा",
+      }
+    };
+
+    async function selectLanguage(event) {
+      event.preventDefault(); // Prevent default form behavior
+      selectedLang = document.getElementById('lang').value;
+
+      // Hide language selection and show form
+      document.getElementById('language-selection').style.display = 'none';
+      document.getElementById('form').style.display = 'block';
+
+      try {
+        const res = await fetch(`http://127.0.0.1:5000/categories?lang=${selectedLang}`);
+        if (!res.ok) throw new Error('Failed to fetch categories');
+        
+        categories = await res.json();
+        console.log('Fetched categories:', categories);
+
+        // Populate category dropdown
+        const categorySelect = document.getElementById('category');
+        categorySelect.innerHTML = '';  // Clear existing options
+        categories.forEach((cat) => {
+          const option = document.createElement('option');
+          option.value = cat;
+          option.textContent = cat;
+          categorySelect.appendChild(option);
+        });
+
+        // Update text labels based on selected language
+        updateText();
+      } catch (error) {
+        console.error('Error fetching categories:', error);
+        alert('Error fetching categories. Please try again later.');
+      }
+    }
+
+    function updateText() {
+      document.getElementById('form-title').textContent = translations[selectedLang].formTitle;
+      document.getElementById('category-label').textContent = translations[selectedLang].categoryLabel;
+      document.getElementById('land-label').textContent = translations[selectedLang].landLabel;
+      document.getElementById('submit-button').textContent = translations[selectedLang].submitButton;
+    }
+
+    function changeLanguage() {
+      selectedLang = document.getElementById('lang').value;
+      updateText();
+    }
+
+    const form = document.getElementById('form');
+    const resultDiv = document.getElementById('result');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const category = document.getElementById('category').value;
+      const land = document.getElementById('land').value;
+
+      try {
+        // Send data to backend for recommendation
+        const res = await fetch('http://127.0.0.1:5000/recommend', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lang: selectedLang, category, land })
+        });
+
+        if (!res.ok) throw new Error('Failed to get recommendations');
+        
+        const data = await res.json();
+        console.log('Recommended schemes:', data);  // Log data for debugging
+        
+        // Check if data is empty and display appropriate message
+        if (data.length === 0) {
+          resultDiv.innerHTML = 'No schemes found for the selected category and land size.';
+        } else {
+          // Display the data
+          resultDiv.innerHTML = data.map(scheme => ` 
+            <div class="scheme">
+              <h3>${scheme.Scheme}</h3>
+              <p><strong>Benefits:</strong> ${scheme.Benefits}</p>
+              <p><strong>Conditions:</strong> ${scheme.Conditions}</p>
+            </div>
+          `).join('<hr/>');
+        }
+        
+      } catch (error) {
+        console.error('Error fetching schemes:', error);
+        resultDiv.innerHTML = 'Error fetching schemes. Please try again later.';
+      }
+    });
+  </script>
+
+</body>
+</html>
